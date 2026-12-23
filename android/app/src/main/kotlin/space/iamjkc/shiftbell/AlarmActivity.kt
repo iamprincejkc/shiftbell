@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.LinearEasing
@@ -58,6 +59,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -80,7 +82,8 @@ import java.time.LocalDateTime
  */
 class AlarmActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // This screen is always dark, so its status bar icons are light in the light theme too.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.Transparent.toArgb()), SystemBarStyle.dark(Color.Transparent.toArgb()))
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // The volume keys adjust the alarm volume while this is up, so a too-loud alarm can be turned down.
@@ -186,7 +189,7 @@ internal fun AlarmScreen(
                 Text(
                     if (session.isTest) "TEST · ${copy.tag}" else copy.tag,
                     Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    color = Palette.Ink,
+                    color = Palette.OnAccent,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
@@ -206,7 +209,7 @@ internal fun AlarmScreen(
                     onClick = onOpenAttendance,
                     modifier = wide,
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Palette.Ink),
+                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Palette.OnAccent),
                 ) { Text(copy.openLabel, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                 Spacer(Modifier.height(10.dp))
             }
@@ -215,7 +218,7 @@ internal fun AlarmScreen(
                 modifier = wide,
                 shape = RoundedCornerShape(14.dp),
                 colors = if (!hasLink) {
-                    ButtonDefaults.buttonColors(containerColor = accent, contentColor = Palette.Ink)
+                    ButtonDefaults.buttonColors(containerColor = accent, contentColor = Palette.OnAccent)
                 } else {
                     ButtonDefaults.buttonColors(containerColor = Palette.NightButton, contentColor = Palette.OnNight)
                 },
@@ -294,7 +297,7 @@ private fun ConfirmButton(label: String, accent: Color, enabled: Boolean, onClic
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = accent,
-            contentColor = Palette.Ink,
+            contentColor = Palette.OnAccent,
             disabledContainerColor = Palette.NightButton,
             disabledContentColor = Palette.OnNightFaint,
         ),
@@ -324,7 +327,7 @@ private fun Bell(accent: Color) {
                 painterResource(R.drawable.ic_bell),
                 contentDescription = null,
                 modifier = Modifier.size(52.dp),
-                colorFilter = ColorFilter.tint(Palette.Ink),
+                colorFilter = ColorFilter.tint(Palette.OnAccent),
             )
         }
     }

@@ -59,9 +59,15 @@ class ScreenshotTest {
     @Test
     fun custom() = render(session(STANDUP, null), day.atTime(10, 1), "alarm-custom")
 
-    /** One alarm in every state, on a fixed date: done, still to come, off, and one nobody confirmed. */
     @Test
-    fun calendar() {
+    fun calendar() = renderCalendar("../../docs/screenshots/phone/calendar.png")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun calendarDark() = renderCalendar("build/dark/calendar.png")
+
+    /** One alarm in every state, on a fixed date: done, still to come, off, and one nobody confirmed. */
+    private fun renderCalendar(path: String) {
         val today = LocalDate.of(2026, 10, 14)
         val now = today.atTime(11, 30)
         fun once(id: String, name: String, date: LocalDate, hour: Int, minute: Int = 0) =
@@ -76,9 +82,11 @@ class ScreenshotTest {
         ).normalized()
         val state = ShiftbellState(armedSince = now.minusDays(30)).acknowledge("done", today, today.atTime(10, 2))
         compose.setContent {
-            CalendarScreen(shown, state, now, today, onSelect = {}, onBack = {}, onToggle = { _, _ -> }, onEdit = {}, onAdd = {})
+            ShiftbellTheme {
+                CalendarScreen(shown, state, now, today, onSelect = {}, onBack = {}, onToggle = { _, _ -> }, onEdit = {}, onAdd = {})
+            }
         }
-        compose.onRoot().captureRoboImage("../../docs/screenshots/phone/calendar.png")
+        compose.onRoot().captureRoboImage(path)
     }
 }
 
@@ -103,22 +111,40 @@ class HomeScreenshotTest {
     }
 
     @Test
-    fun home() {
+    fun home() = renderHome("../../docs/screenshots/phone/home.png")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun homeDark() = renderHome("../../docs/screenshots/phone/home-dark.png")
+
+    private fun renderHome(path: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../../docs/screenshots/phone/home.png")
+        compose.onRoot().captureRoboImage(path)
     }
 
     @Test
-    fun editor() {
+    fun editor() = renderEditor("../../docs/screenshots/phone/editor.png")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun editorDark() = renderEditor("build/dark/editor.png")
+
+    private fun renderEditor(path: String) {
         compose.onNodeWithText("Standup · Mon–Fri").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../../docs/screenshots/phone/editor.png")
+        compose.onRoot().captureRoboImage(path)
     }
 
     @Test
-    fun settings() {
+    fun settings() = renderSettings("../../docs/screenshots/phone/settings.png")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun settingsDark() = renderSettings("build/dark/settings.png")
+
+    private fun renderSettings(path: String) {
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("../../docs/screenshots/phone/settings.png")
+        compose.onRoot().captureRoboImage(path)
     }
 }

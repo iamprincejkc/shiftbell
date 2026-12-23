@@ -51,6 +51,15 @@ class CodecAndLoudnessTest {
     }
 
     @Test
+    fun `the theme follows the system until one is picked`() {
+        val before = Codec.decodeSettings("""{"snoozeMinutes":7}""")
+        assertEquals(AppTheme.System, before.theme)
+        val picked = Codec.decodeSettings(Codec.encodeSettings(before.copy(theme = AppTheme.Dark)))
+        assertEquals(AppTheme.Dark, picked.theme)
+        assertEquals(7, picked.snoozeMinutes)
+    }
+
+    @Test
     fun `missing or broken files fall back to defaults`() {
         assertEquals(defaults, Codec.decodeSettings(null))
         assertEquals(defaults, Codec.decodeSettings("{ not json"))

@@ -42,6 +42,20 @@ public sealed class JsonStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_theme_follows_the_system_until_one_is_picked()
+    {
+        var store = new JsonStore(_folder);
+        File.WriteAllText(store.SettingsPath, "{ \"snoozeMinutes\": 7 }");
+        Assert.Equal(AppTheme.System, store.LoadSettings().Theme);
+
+        store.SaveSettings(store.LoadSettings() with { Theme = AppTheme.Dark });
+
+        Assert.Equal(AppTheme.Dark, store.LoadSettings().Theme);
+        Assert.Equal(7, store.LoadSettings().SnoozeMinutes);
+        Assert.Equal(AppTheme.System, (store.LoadSettings() with { Theme = (AppTheme)9 }).Normalized().Theme);
+    }
+
+    [Fact]
     public void A_0_3_settings_and_state_file_loads_into_the_alarm_list()
     {
         var store = new JsonStore(_folder);

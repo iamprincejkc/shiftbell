@@ -41,6 +41,7 @@ Shiftbell takes over the screen instead, and only goes away when you type **done
 | Starts soft and builds up, never blasts your ears | ✓ | ✓ |
 | Alarms you add, edit or delete appear on every paired device | ✓ | ✓ |
 | Confirm on one device, every paired device stops | ✓ | ✓ |
+| Follows your system's light or dark theme, or the one you pick; the ringing screen is always dark | ✓ | ✓ |
 
 ## Screenshots
 
@@ -55,6 +56,7 @@ Shiftbell takes over the screen instead, and only goes away when you type **done
     <td align="center"><img src="docs/screenshots/phone/editor.png" width="230" alt="Phone alarm editor" /><br /><sub>Add or edit</sub></td>
     <td align="center"><img src="docs/screenshots/phone/settings.png" width="230" alt="Phone settings" /><br /><sub>Settings</sub></td>
     <td align="center"><img src="docs/screenshots/phone/calendar.png" width="230" alt="Phone calendar of one-time alarms" /><br /><sub>Calendar</sub></td>
+    <td align="center"><img src="docs/screenshots/phone/home-dark.png" width="230" alt="Phone home screen in the dark theme" /><br /><sub>Dark theme</sub></td>
   </tr>
 </table>
 

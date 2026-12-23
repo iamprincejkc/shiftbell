@@ -86,6 +86,9 @@ data class Alarm(
     }
 }
 
+/** The look of the app's own screens. The ringing screen is dark in every one of them. */
+enum class AppTheme { System, Light, Dark }
+
 @Serializable
 data class ShiftbellSettings(
     /** Every alarm, deleted ones included as tombstones. Null only in 0.3 files, which [normalized] migrates. */
@@ -101,6 +104,8 @@ data class ShiftbellSettings(
     val minimumAlarmVolumePercent: Int = 30,
     /** Vibrate as well as ring. Vibration also works with the phone on silent. */
     val vibrate: Boolean = true,
+    /** Per device, not synced: a dark phone next to a light PC is normal. */
+    val theme: AppTheme = AppTheme.System,
     /** The pairing code shared with the PC (docs/sync.md). Empty means this phone does not sync. */
     val syncCode: String = "",
     // 0.3 fields, read once to build the presets and never written again.

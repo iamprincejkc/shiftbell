@@ -104,6 +104,14 @@ public sealed record Alarm
     }
 }
 
+/// <summary>The look of the app's own windows. The ringing screen is dark in every one of them.</summary>
+public enum AppTheme
+{
+    System,
+    Light,
+    Dark,
+}
+
 public sealed record ShiftbellSettings
 {
     /// <summary>Every alarm, deleted ones included as tombstones. Null only in 0.3 files, which <see cref="Normalized"/> migrates.</summary>
@@ -122,6 +130,9 @@ public sealed record ShiftbellSettings
     /// to rescue a muted or near-silent PC, not make the alarm loud. 70% with a full-scale tone hurt through headphones.
     /// </summary>
     public int MinimumVolumePercent { get; init; } = 25;
+
+    /// <summary>Per device, not synced: a dark phone next to a light PC is normal.</summary>
+    public AppTheme Theme { get; init; } = AppTheme.System;
 
     /// <summary>The pairing code shared with the phone (docs/sync.md). Empty means this PC does not sync.</summary>
     public string SyncCode { get; init; } = "";
@@ -161,6 +172,7 @@ public sealed record ShiftbellSettings
         MaxSnoozes = Math.Clamp(MaxSnoozes, 0, 10),
         CatchUpHours = Math.Clamp(CatchUpHours, 0, 12),
         MinimumVolumePercent = Math.Clamp(MinimumVolumePercent, 0, 100),
+        Theme = Enum.IsDefined(Theme) ? Theme : AppTheme.System,
         SyncCode = SyncKeys.FromCode(SyncCode)?.Code ?? "",
     };
 

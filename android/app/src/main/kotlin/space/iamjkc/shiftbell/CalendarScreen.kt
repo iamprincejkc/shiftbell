@@ -184,7 +184,7 @@ private fun DayCell(day: CalendarDay, today: LocalDate, selected: Boolean, onCli
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Box(Modifier.size(26.dp).background(if (isToday) Palette.Amber else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-                Text("${day.date.dayOfMonth}", color = Palette.Ink, fontSize = 14.sp, fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal)
+                Text("${day.date.dayOfMonth}", color = if (isToday) Palette.OnAccent else Palette.Ink, fontSize = 14.sp, fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal)
             }
             Row(Modifier.height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
                 // What is still to come first, so finished alarms never push it past the last dot.
@@ -200,20 +200,21 @@ private fun DayCell(day: CalendarDay, today: LocalDate, selected: Boolean, onCli
 @Composable
 internal fun CalendarButton(onClick: () -> Unit) {
     Surface(onClick = onClick, shape = CircleShape, color = Color.Transparent, modifier = Modifier.size(44.dp).semantics { contentDescription = "Calendar" }) {
+        val ink = Palette.InkSoft
         Box(contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(20.dp)) {
                 val line = 1.7.dp.toPx()
                 val top = 3.dp.toPx()
                 drawRoundRect(
-                    Palette.InkSoft,
+                    ink,
                     topLeft = Offset(line / 2, top),
                     size = Size(size.width - line, size.height - top - line / 2),
                     cornerRadius = CornerRadius(3.dp.toPx()),
                     style = Stroke(line),
                 )
-                drawLine(Palette.InkSoft, Offset(line / 2, 8.dp.toPx()), Offset(size.width - line / 2, 8.dp.toPx()), line)
+                drawLine(ink, Offset(line / 2, 8.dp.toPx()), Offset(size.width - line / 2, 8.dp.toPx()), line)
                 for (x in listOf(6.dp.toPx(), size.width - 6.dp.toPx())) {
-                    drawLine(Palette.InkSoft, Offset(x, line / 2), Offset(x, 5.dp.toPx()), line, StrokeCap.Round)
+                    drawLine(ink, Offset(x, line / 2), Offset(x, 5.dp.toPx()), line, StrokeCap.Round)
                 }
             }
         }

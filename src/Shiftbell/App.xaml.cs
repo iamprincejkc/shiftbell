@@ -74,6 +74,7 @@ internal sealed partial class App : Application
         _settings = _store.LoadSettings();
         // Always written back: a 0.3 file is migrated to the alarm list here, once, rather than on every load.
         _store.SaveSettings(_settings);
+        ApplyTheme();
 
         _state = _store.LoadState(DateTime.Now);
         _syncer = new Syncer(Dispatcher, () => _state, () => _store.SaveState(_state), () => _settings, ReplaceSettings);
@@ -420,7 +421,7 @@ internal sealed partial class App : Application
         Tick();
     }
 
-    /// <summary>Snooze, catch-up and volume. These stay per device and are not synced.</summary>
+    /// <summary>Snooze, catch-up, volume and theme. These stay per device and are not synced.</summary>
     private void SaveGeneral(ShiftbellSettings general)
     {
         ReplaceSettings(_settings with
@@ -429,9 +430,19 @@ internal sealed partial class App : Application
             MaxSnoozes = general.MaxSnoozes,
             CatchUpHours = general.CatchUpHours,
             MinimumVolumePercent = general.MinimumVolumePercent,
+            Theme = general.Theme,
         });
+        ApplyTheme();
         Tick();
     }
+
+    /// <summary>Settings and the alarm editor take the app's theme, open or not; the ringing window sets its own, dark.</summary>
+    private void ApplyTheme() => ThemeMode = _settings.Theme switch
+    {
+        AppTheme.Light => ThemeMode.Light,
+        AppTheme.Dark => ThemeMode.Dark,
+        _ => ThemeMode.System,
+    };
 
     private void ReplaceSettings(ShiftbellSettings settings)
     {

@@ -38,16 +38,18 @@ internal static class Previews
         var light = Color.FromRgb(0xF3, 0xF3, 0xF3);
         var dark = Color.FromRgb(0x20, 0x20, 0x20);
         RenderSettings(folder, "alarms-dark", ThemeMode.Dark, dark, 760, 640, calendar: false);
+        RenderSettings(folder, "general-light", ThemeMode.Light, light, 760, 740, calendar: false, general: true);
+        RenderSettings(folder, "general-dark", ThemeMode.Dark, dark, 760, 740, calendar: false, general: true);
         RenderSettings(folder, "calendar-light", ThemeMode.Light, light, 760, 900, calendar: true);
         RenderSettings(folder, "calendar-dark", ThemeMode.Dark, dark, 760, 900, calendar: true);
         RenderSettings(folder, "calendar-wide", ThemeMode.Dark, dark, 1280, 760, calendar: true);
     }
 
     /// <summary>
-    /// The settings window: its alarm list, or its Calendar page with one alarm in every state. A window takes its theme only once it
+    /// The settings window: its alarm list, its General page, or its Calendar page with one alarm in every state. A window takes its theme only once it
     /// is shown, so it is shown far outside every screen, without focus or a taskbar button, and closed again.
     /// </summary>
-    private static void RenderSettings(string folder, string name, ThemeMode theme, Color background, int width, int height, bool calendar)
+    private static void RenderSettings(string folder, string name, ThemeMode theme, Color background, int width, int height, bool calendar, bool general = false)
     {
         var now = new DateTime(2026, 10, 14, 11, 30, 0);
         var today = DateOnly.FromDateTime(now);
@@ -72,14 +74,20 @@ internal static class Previews
         var state = new ShiftbellState();
         state.Acknowledge("done", today, now.AddMinutes(-88));
 
-        var window = new SettingsWindow(settings, state, SettingsWindow.RegistrationSkipped, now)
+        // On the app, as the theme setting does it.
+        Application.Current.ThemeMode = theme;
+        var window = new SettingsWindow(settings with { Theme = theme == ThemeMode.Dark ? AppTheme.Dark : AppTheme.Light }, state, general ? null : SettingsWindow.RegistrationSkipped, now)
         {
-            ThemeMode = theme, Width = width, Height = height, WindowStartupLocation = WindowStartupLocation.Manual,
+            Width = width, Height = height, WindowStartupLocation = WindowStartupLocation.Manual,
             Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false,
         };
         if (calendar)
         {
             window.OpenCalendar();
+        }
+        else if (general)
+        {
+            window.OpenGeneral();
         }
 
         window.Show();

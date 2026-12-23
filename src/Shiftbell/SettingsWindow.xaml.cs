@@ -41,7 +41,7 @@ internal sealed partial class SettingsWindow : Window
     /// <summary>An alarm added, edited, switched on or off, or deleted (as a tombstone).</summary>
     public event Action<Alarm>? AlarmSaved;
 
-    /// <summary>Snooze, catch-up and volume, carried on a settings object.</summary>
+    /// <summary>Snooze, catch-up, volume and theme, carried on a settings object.</summary>
     public event Action<ShiftbellSettings>? GeneralSaved;
 
     /// <summary>Raised with the alarm to ring now as a test, exactly as it is in its editor.</summary>
@@ -65,6 +65,9 @@ internal sealed partial class SettingsWindow : Window
 
     /// <summary>For <see cref="Previews"/>: opens on the calendar.</summary>
     public void OpenCalendar() => NavCalendar.IsChecked = true;
+
+    /// <summary>For <see cref="Previews"/>: opens on the general page.</summary>
+    public void OpenGeneral() => NavGeneral.IsChecked = true;
 
     // ----- Alarms -----
 
@@ -197,6 +200,18 @@ internal sealed partial class SettingsWindow : Window
         MaxSnoozes.Text = s.MaxSnoozes.ToString(CultureInfo.InvariantCulture);
         CatchUpHours.Text = s.CatchUpHours.ToString(CultureInfo.InvariantCulture);
         MinimumVolume.Text = s.MinimumVolumePercent.ToString(CultureInfo.InvariantCulture);
+        ThemeBox.SelectedIndex = (int)s.Theme;
+    }
+
+    /// <summary>On its own, so a number still being corrected above never holds the theme back.</summary>
+    private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var picked = (AppTheme)ThemeBox.SelectedIndex;
+        if (picked != _settings.Theme)
+        {
+            _settings = _settings with { Theme = picked };
+            GeneralSaved?.Invoke(_settings);
+        }
     }
 
     private void OnGeneralChanged(object sender, RoutedEventArgs e)

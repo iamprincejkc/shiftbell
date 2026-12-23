@@ -8,6 +8,7 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -45,7 +47,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,7 +58,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,7 +71,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -94,6 +96,7 @@ import space.iamjkc.shiftbell.core.AlarmCalendar
 import space.iamjkc.shiftbell.core.AlarmCopy
 import space.iamjkc.shiftbell.core.AlarmPlanner
 import space.iamjkc.shiftbell.core.AlarmRole
+import space.iamjkc.shiftbell.core.AppTheme
 import space.iamjkc.shiftbell.core.ShiftbellSettings
 import space.iamjkc.shiftbell.core.ShiftbellState
 import space.iamjkc.shiftbell.core.SyncEvent
@@ -117,10 +120,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Palette.Ink, background = Palette.Paper, surface = Palette.Card)) {
-                ShiftbellScreens()
-            }
+            ShiftbellTheme { ShiftbellScreens() }
         }
+    }
+
+    /** A switch between light and dark is drawn in place (see the manifest), so an alarm being edited stays open. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Again, for the status bar icons to match.
+        enableEdgeToEdge()
     }
 
     override fun onResume() {
@@ -216,6 +224,11 @@ internal fun ShiftbellScreens(clock: () -> LocalDateTime = LocalDateTime::now) {
                 onBack = { inSettings = false },
                 onChange = {
                     Store.saveSettings(context, it)
+                    reload()
+                },
+                onTheme = { picked ->
+                    Store.saveSettings(context, settings.copy(theme = picked))
+                    applyTheme(context, picked)
                     reload()
                 },
                 onDayOff = { off ->
@@ -333,7 +346,7 @@ private fun HomeScreen(
             Spacer(Modifier.height(16.dp))
 
             if (missingPermissions > 0) {
-                Surface(onClick = onSettings, color = Color(0xFFFFF4DF), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Color(0xFFF3D9A6))) {
+                Surface(onClick = onSettings, color = Palette.Notice, shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Palette.NoticeLine)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Dot(Palette.Amber)
                         Spacer(Modifier.width(10.dp))
@@ -366,7 +379,7 @@ internal fun AddAlarmButton(onClick: () -> Unit, modifier: Modifier) {
         onClick = onClick,
         modifier = modifier.height(54.dp),
         shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Palette.OnInk),
     ) { Text("+  Alarm", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
 }
 
@@ -415,7 +428,7 @@ internal fun AlarmRow(
                 Switch(
                     checked = alarm.enabled,
                     onCheckedChange = onToggle,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Palette.Ink, checkedThumbColor = Color.White),
+                    colors = SwitchDefaults.colors(checkedTrackColor = Palette.Ink, checkedThumbColor = Palette.OnInk),
                 )
             }
         }
@@ -500,7 +513,7 @@ private fun AlarmEditor(
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Palette.Ink, unfocusedBorderColor = Palette.Line),
         )
         Spacer(Modifier.height(12.dp))
-        Segmented("Repeat", "Once", second = once) { once = it }
+        Segmented(listOf("Repeat", "Once"), if (once) 1 else 0) { once = it == 1 }
         Spacer(Modifier.height(10.dp))
         if (once) {
             OutlinedButton(
@@ -520,14 +533,14 @@ private fun AlarmEditor(
                         modifier = Modifier.size(38.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(day.getDisplayName(TextStyle.NARROW, Locale.US), color = if (on) Color.White else Palette.InkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(day.getDisplayName(TextStyle.NARROW, Locale.US), color = if (on) Palette.OnInk else Palette.InkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Segmented("Type done", "Dismiss", second = !strict) { strict = !it }
+        Segmented(listOf("Type done", "Dismiss"), if (strict) 0 else 1) { strict = it == 0 }
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = link,
@@ -564,7 +577,7 @@ private fun AlarmEditor(
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Palette.OnInk),
         ) { Text("Save", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { result()?.let(onTest) }) { Text("Ring it now", color = Palette.Ink) }
@@ -575,21 +588,22 @@ private fun AlarmEditor(
     }
 }
 
-/** Two options side by side; [second] is whether the right one is selected. */
+/** A few options side by side, one of them picked. */
 @Composable
-private fun Segmented(first: String, secondLabel: String, second: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Palette.Card, RoundedCornerShape(12.dp))) {
-        for ((label, isSecond) in listOf(first to false, secondLabel to true)) {
-            val on = second == isSecond
+private fun Segmented(options: List<String>, picked: Int, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().selectableGroup()) {
+        for ((index, label) in options.withIndex()) {
+            val on = index == picked
             Surface(
-                onClick = { onChange(isSecond) },
+                selected = on,
+                onClick = { onPick(index) },
                 color = if (on) Palette.Ink else Palette.Card,
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, if (on) Palette.Ink else Palette.Line),
-                modifier = Modifier.weight(1f).height(42.dp),
+                modifier = Modifier.weight(1f).height(42.dp).semantics { role = Role.RadioButton },
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(label, color = if (on) Color.White else Palette.InkSoft, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                    Text(label, color = if (on) Palette.OnInk else Palette.InkSoft, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
                 }
             }
         }
@@ -605,6 +619,7 @@ private fun SettingsScreen(
     onAskNotifications: () -> Unit,
     onBack: () -> Unit,
     onChange: (ShiftbellSettings) -> Unit,
+    onTheme: (AppTheme) -> Unit,
     onDayOff: (Boolean) -> Unit,
     onPair: (String) -> Unit,
 ) {
@@ -652,6 +667,9 @@ private fun SettingsScreen(
             SwitchRow("Vibrate", "Works on silent too.", settings.vibrate) { onChange(settings.copy(vibrate = it)) }
         }
 
+        Group("THEME")
+        Segmented(AppTheme.entries.map { it.name }, settings.theme.ordinal) { onTheme(AppTheme.entries[it]) }
+
         Group("DEVICES")
         PairCard(settings.syncCode, synced, onPair)
 
@@ -668,7 +686,7 @@ private fun SettingsScreen(
                     if (item.ok) {
                         Text("On", color = Palette.Good, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     } else {
-                        Button(onClick = item.fix, colors = ButtonDefaults.buttonColors(containerColor = Palette.Amber, contentColor = Palette.Ink)) { Text("Allow") }
+                        Button(onClick = item.fix, colors = ButtonDefaults.buttonColors(containerColor = Palette.Amber, contentColor = Palette.OnAccent)) { Text("Allow") }
                     }
                 }
             }
@@ -748,7 +766,7 @@ private fun PairCard(code: String, synced: LocalDateTime?, onPair: (String) -> U
                         .addOnSuccessListener { tryCode(it.rawValue.orEmpty()) }
                         .addOnFailureListener { problem = "The scanner did not open. Enter the code instead." }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Palette.OnInk),
             ) { Text("Scan QR code") }
             OutlinedButton(onClick = { typing = !typing }) { Text("Enter code", color = Palette.Ink) }
         }
@@ -767,7 +785,7 @@ private fun PairCard(code: String, synced: LocalDateTime?, onPair: (String) -> U
             Spacer(Modifier.height(8.dp))
             Button(
                 onClick = { tryCode(typed) },
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Palette.OnInk),
             ) { Text("Link") }
         }
         problem?.let {
@@ -855,7 +873,7 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = Palette.Ink, checkedThumbColor = Color.White),
+            colors = SwitchDefaults.colors(checkedTrackColor = Palette.Ink, checkedThumbColor = Palette.OnInk),
         )
     }
 }
