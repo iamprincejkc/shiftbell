@@ -18,6 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 import space.iamjkc.shiftbell.core.Alarm
 import space.iamjkc.shiftbell.core.DueAlarm
 import space.iamjkc.shiftbell.core.ShiftbellSettings
+import space.iamjkc.shiftbell.core.ShiftbellState
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -57,6 +58,28 @@ class ScreenshotTest {
 
     @Test
     fun custom() = render(session(STANDUP, null), day.atTime(10, 1), "alarm-custom")
+
+    /** One alarm in every state, on a fixed date: done, still to come, off, and one nobody confirmed. */
+    @Test
+    fun calendar() {
+        val today = LocalDate.of(2026, 10, 14)
+        val now = today.atTime(11, 30)
+        fun once(id: String, name: String, date: LocalDate, hour: Int, minute: Int = 0) =
+            Alarm(id = id, name = name, date = date, ringAt = LocalTime.of(hour, minute), strict = false)
+        val shown = ShiftbellSettings(
+            alarms = listOf(
+                Alarm.timeIn(), Alarm.timeOut(),
+                once("done", "Demo call", today, 10), once("today", "Dentist", today, 15, 30), once("off", "Gym", today, 18).copy(enabled = false),
+                once("missed", "Car service", today.minusDays(6), 9), once("next", "Client review", today.plusDays(5), 14),
+                once("trip", "Airport pickup", today.plusDays(9), 6, 15), once("bill", "Pay rent", today.plusDays(9), 9),
+            ),
+        ).normalized()
+        val state = ShiftbellState(armedSince = now.minusDays(30)).acknowledge("done", today, today.atTime(10, 2))
+        compose.setContent {
+            CalendarScreen(shown, state, now, today, onSelect = {}, onBack = {}, onToggle = { _, _ -> }, onEdit = {}, onAdd = {})
+        }
+        compose.onRoot().captureRoboImage("../../docs/screenshots/phone/calendar.png")
+    }
 }
 
 private val STANDUP = Alarm(

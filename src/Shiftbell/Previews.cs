@@ -7,8 +7,8 @@ using Shiftbell.Core;
 namespace Shiftbell;
 
 /// <summary>
-/// `Shiftbell.exe --render-previews &lt;folder&gt;` draws every alarm state to PNG without showing a window,
-/// playing a sound or touching the volume, so the design can be reviewed on a machine someone is using.
+/// `Shiftbell.exe --render-previews &lt;folder&gt;` draws every alarm state and the settings pages to PNG without showing
+/// anything on screen, playing a sound or touching the volume, so the design can be reviewed on a machine someone is using.
 /// </summary>
 internal static class Previews
 {
@@ -34,6 +34,58 @@ internal static class Previews
         RenderFull(folder, "full-secondary", timeIn, settings, At(7, 47), primary: false);
         RenderFull(folder, "full-no-typing", timeOut with { Alarm = timeOut.Alarm with { Strict = false } }, settings, At(17, 0), primary: true);
         RenderDock(folder, "dock-time-in", timeIn, settings, At(7, 48));
+
+        var light = Color.FromRgb(0xF3, 0xF3, 0xF3);
+        var dark = Color.FromRgb(0x20, 0x20, 0x20);
+        RenderSettings(folder, "alarms-dark", ThemeMode.Dark, dark, 760, 640, calendar: false);
+        RenderSettings(folder, "calendar-light", ThemeMode.Light, light, 760, 900, calendar: true);
+        RenderSettings(folder, "calendar-dark", ThemeMode.Dark, dark, 760, 900, calendar: true);
+        RenderSettings(folder, "calendar-wide", ThemeMode.Dark, dark, 1280, 760, calendar: true);
+    }
+
+    /// <summary>
+    /// The settings window: its alarm list, or its Calendar page with one alarm in every state. A window takes its theme only once it
+    /// is shown, so it is shown far outside every screen, without focus or a taskbar button, and closed again.
+    /// </summary>
+    private static void RenderSettings(string folder, string name, ThemeMode theme, Color background, int width, int height, bool calendar)
+    {
+        var now = new DateTime(2026, 10, 14, 11, 30, 0);
+        var today = DateOnly.FromDateTime(now);
+        static Alarm Once(string id, string name, DateOnly date, int hour, int minute = 0) => new()
+        {
+            Id = id, Name = name, Date = date, RingAt = new TimeOnly(hour, minute), Strict = false,
+        };
+
+        const string link = "https://hr.example.com/attendance";
+        Alarm[] daily = [Alarm.TimeIn() with { Link = link }, Alarm.TimeOut() with { Link = link }];
+        var standup = new Alarm
+        {
+            Id = "standup", Name = "Standup", RingAt = new TimeOnly(10, 0), Days = Alarm.Weekdays, Strict = false, Link = "https://meet.example.com/standup",
+        };
+        Alarm[] dated =
+        [
+            Once("done", "Demo call", today, 10), Once("today", "Dentist", today, 15, 30), Once("off", "Gym", today, 18) with { Enabled = false },
+            Once("missed", "Car service", today.AddDays(-6), 9), Once("next", "Client review", today.AddDays(5), 14),
+            Once("trip", "Airport pickup", today.AddDays(9), 6, 15), Once("bill", "Pay rent", today.AddDays(9), 9),
+        ];
+        var settings = new ShiftbellSettings { Alarms = calendar ? [.. daily, .. dated] : [.. daily, standup] }.Normalized();
+        var state = new ShiftbellState();
+        state.Acknowledge("done", today, now.AddMinutes(-88));
+
+        var window = new SettingsWindow(settings, state, SettingsWindow.RegistrationSkipped, now)
+        {
+            ThemeMode = theme, Width = width, Height = height, WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false,
+        };
+        if (calendar)
+        {
+            window.OpenCalendar();
+        }
+
+        window.Show();
+        var content = (FrameworkElement)window.Content;
+        Save(content, (int)content.ActualWidth, (int)content.ActualHeight, Path.Combine(folder, name + ".png"), background);
+        window.Close();
     }
 
     private static void RenderFull(string folder, string name, DueAlarm alarm, ShiftbellSettings settings, DateTime now, bool primary)
@@ -59,20 +111,20 @@ internal static class Previews
         return window;
     }
 
-    private static void Save(FrameworkElement root, int width, int height, string path)
+    private static void Save(FrameworkElement root, int width, int height, string path, Color? background = null)
     {
         root.Measure(new Size(width, height));
         root.Arrange(new Rect(0, 0, width, height));
         root.UpdateLayout();
 
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        var background = new DrawingVisual();
-        using (var dc = background.RenderOpen())
+        var fill = new DrawingVisual();
+        using (var dc = fill.RenderOpen())
         {
-            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x0D, 0x10, 0x15)), null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new SolidColorBrush(background ?? Color.FromRgb(0x0D, 0x10, 0x15)), null, new Rect(0, 0, width, height));
         }
 
-        bitmap.Render(background);
+        bitmap.Render(fill);
         bitmap.Render(root);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));

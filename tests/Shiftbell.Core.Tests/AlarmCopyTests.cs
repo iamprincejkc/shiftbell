@@ -120,4 +120,17 @@ public class AlarmCopyTests
     {
         Assert.Equal("1 min", AlarmCopy.Span(TimeSpan.FromSeconds(5)));
     }
+
+    [Theory]
+    [InlineData(0, "today")]
+    [InlineData(1, "tomorrow")]
+    [InlineData(6, "Tuesday")]
+    [InlineData(7, "Wed Dec 30")]
+    [InlineData(16, "Fri Jan 8")]
+    public void A_day_a_week_or_more_away_is_named_by_date(int ahead, string expected)
+    {
+        var now = new DateTime(2026, 12, 23, 11, 30, 0);
+
+        Assert.Equal(expected, AlarmCopy.Day(now.AddDays(ahead), now));
+    }
 }

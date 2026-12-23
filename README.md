@@ -30,6 +30,7 @@ Shiftbell takes over the screen instead, and only goes away when you type **done
 | | Windows | Android |
 |---|---|---|
 | Time in, time out, and any alarm you add: repeat on days or ring once on a date | ✓ | ✓ |
+| Calendar of the alarms that ring once: what is coming, done or not confirmed, and add one on a day | ✓ | ✓ |
 | Rings through Do Not Disturb, Focus and full-screen apps | ✓ | ✓ |
 | Rings on a muted PC or a silent phone | ✓ | ✓ |
 | Wakes a sleeping device for the alarm | ✓ | ✓ |
@@ -53,6 +54,7 @@ Shiftbell takes over the screen instead, and only goes away when you type **done
   <tr>
     <td align="center"><img src="docs/screenshots/phone/editor.png" width="230" alt="Phone alarm editor" /><br /><sub>Add or edit</sub></td>
     <td align="center"><img src="docs/screenshots/phone/settings.png" width="230" alt="Phone settings" /><br /><sub>Settings</sub></td>
+    <td align="center"><img src="docs/screenshots/phone/calendar.png" width="230" alt="Phone calendar of one-time alarms" /><br /><sub>Calendar</sub></td>
   </tr>
 </table>
 
@@ -64,6 +66,9 @@ Shiftbell takes over the screen instead, and only goes away when you type **done
   <tr>
     <td align="center"><img src="docs/screenshots/pc/settings.png" width="420" alt="Windows alarm list" /><br /><sub>Alarms</sub></td>
     <td align="center"><img src="docs/screenshots/pc/editor.png" width="320" alt="Windows alarm editor" /><br /><sub>Add or edit</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/pc/calendar.png" width="420" alt="Windows calendar of one-time alarms" /><br /><sub>Calendar</sub></td>
   </tr>
 </table>
 
@@ -96,7 +101,7 @@ Download from the [latest release](https://github.com/iamprincejkc/shiftbell/rel
 To build from source instead, see [docs/windows.md](docs/windows.md) and [docs/android.md](docs/android.md).
 
 Default schedule: time in rings 7:45 AM (due 8:00), time out rings 5:00 PM, Monday to Friday.
-Add more alarms with **Add alarm** (Windows) or **+ Alarm** (Android); pair your devices under Devices.
+Add more alarms with **Add alarm** (Windows) or **+ Alarm** (Android), or pick a day in the **Calendar** to add one that rings once; pair your devices under Devices.
 Upgrading from 0.3 keeps your times, link and punch history.
 
 The apps sync through a small relay endpoint (`/api/shiftbell/{channel}`, two routes on a Nuxt site).

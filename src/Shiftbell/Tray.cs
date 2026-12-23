@@ -47,7 +47,7 @@ internal sealed class Tray : IDisposable
         var day = state.Find(DateOnly.FromDateTime(now));
         var next = AlarmPlanner.Next(settings, state, now);
         var nextText = ringing ? "Ringing now"
-            : next is null ? "No alarm in the next two weeks"
+            : next is null ? "No alarm is set"
             : $"Next: {next.Alarm.Name} · {When(next.At, now)}";
         var todayText = day is { DayOff: true } ? "Today: day off" : Today(settings, day, now);
 
@@ -94,7 +94,9 @@ internal sealed class Tray : IDisposable
         {
             0 => "today",
             1 => "tomorrow",
-            _ => at.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture),
+            // From a week ahead the weekday alone would name the wrong day.
+            < 7 => at.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture),
+            _ => at.ToString("ddd MMM d", System.Globalization.CultureInfo.InvariantCulture),
         };
         return $"{prefix} {AlarmCopy.Time(at)}";
     }

@@ -277,4 +277,30 @@ public class AlarmPlannerTests
 
         Assert.Empty(new ShiftbellSettings { Alarms = [] }.Normalized().Active);
     }
+
+    [Fact]
+    public void A_one_time_alarm_weeks_ahead_is_next_when_nothing_repeats()
+    {
+        // The phone sets its system alarm from Next, so a null here means the alarm is never set at all.
+        var date = Tuesday.AddDays(40);
+        var settings = new ShiftbellSettings { Alarms = [Standup with { Date = date }] }.Normalized();
+
+        var next = AlarmPlanner.Next(settings, ArmedLastWeek(), At(9, 0));
+
+        Assert.Equal(At(10, 0, date), next?.At);
+    }
+
+    [Fact]
+    public void The_nearest_of_several_far_one_time_alarms_is_next_and_a_day_off_skips_it()
+    {
+        var near = Standup with { Id = "near0000", Date = Tuesday.AddDays(20) };
+        var far = Standup with { Id = "far00000", Date = Tuesday.AddDays(60) };
+        var settings = new ShiftbellSettings { Alarms = [far, near] }.Normalized();
+        var state = ArmedLastWeek();
+
+        Assert.Equal("near0000", AlarmPlanner.Next(settings, state, At(9, 0))?.Alarm.Id);
+
+        state.SetDayOff(near.Date!.Value, true, At(9, 0));
+        Assert.Equal("far00000", AlarmPlanner.Next(settings, state, At(9, 0))?.Alarm.Id);
+    }
 }

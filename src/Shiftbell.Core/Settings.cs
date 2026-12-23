@@ -59,6 +59,9 @@ public sealed record Alarm
 
     public bool RingsOn(DateOnly date) => Date is { } once ? once == date : Days.Contains(date.DayOfWeek);
 
+    /// <summary>A one-time alarm whose moment has gone: saving it like this would never ring.</summary>
+    public bool IsOver(DateTime now) => Date is { } once && once.ToDateTime(RingAt) <= now;
+
     public static string NewId() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
 
     public static readonly IReadOnlyList<DayOfWeek> Weekdays =

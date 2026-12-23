@@ -65,13 +65,15 @@ object AlarmPlanner {
     }
 
     /**
-     * The next moment an alarm will start ringing after [now], snooze ends included, looking two weeks ahead.
-     * This is what the phone's alarm clock is set to.
+     * The next moment an alarm will start ringing after [now], snooze ends included. Two weeks cover every
+     * repeating alarm; one-time alarms count however far ahead they are. This is what the phone's alarm clock is
+     * set to, so an alarm missed here would never be scheduled.
      */
     fun next(settings: ShiftbellSettings, state: ShiftbellState, now: LocalDateTime): UpcomingAlarm? {
         val today = now.toLocalDate()
-        for (offset in 0L..14L) {
-            val date = today.plusDays(offset)
+        val horizon = today.plusDays(14)
+        val dates = (0L..14L).map { today.plusDays(it) } + settings.active.mapNotNull { it.date }.filter { it > horizon }.distinct().sorted()
+        for (date in dates) {
             val day = state.find(date)
             if (day?.dayOff == true) continue
 

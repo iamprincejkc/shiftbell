@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Shiftbell"
         ThemeMode="System"
-        Width="760" Height="640"
+        Width="760" Height="740"
         MinWidth="640" MinHeight="420"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
@@ -117,6 +117,34 @@
         </Setter.Value>
       </Setter>
     </Style>
+
+    <!-- A day in the calendar. A radio button, so the arrow keys and Space work and screen readers say which is selected. -->
+    <Style x:Key="DayCell" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="GroupName" Value="CalendarDay" />
+      <!-- On the button itself, not the template's border: the cell's content inherits from its logical parent. -->
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+      <Setter Property="MinHeight" Value="66" />
+      <Setter Property="Margin" Value="1" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Back" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="4">
+              <ContentPresenter />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Back" Property="BorderBrush" Value="#F5A623" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
 
   <Grid>
@@ -127,6 +155,7 @@
 
     <StackPanel Margin="10,14,8,0">
       <RadioButton x:Name="NavAlarms" Style="{StaticResource Nav}" Content="Alarms" Tag="&#xE916;" IsChecked="True" Checked="OnNav" />
+      <RadioButton x:Name="NavCalendar" Style="{StaticResource Nav}" Content="Calendar" Tag="&#xE787;" Checked="OnNav" />
       <RadioButton x:Name="NavGeneral" Style="{StaticResource Nav}" Content="General" Tag="&#xE713;" Checked="OnNav" />
       <RadioButton x:Name="NavDevices" Style="{StaticResource Nav}" Content="Devices" Tag="&#xE8AB;" Checked="OnNav" />
     </StackPanel>
@@ -159,6 +188,42 @@
             <TextBlock Text="Add alarm" />
           </StackPanel>
         </Button>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- ===== Calendar ===== -->
+    <ScrollViewer x:Name="CalendarPage" Grid.Column="1" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Visibility="Collapsed">
+      <StackPanel Margin="12,18,28,24">
+        <TextBlock Style="{StaticResource PageTitle}" Text="Calendar" />
+        <TextBlock Style="{StaticResource PageSub}" Text="Alarms that ring once, on their date. Repeating alarms stay on the Alarms page." />
+
+        <DockPanel Margin="0,0,0,10">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button Content="Today" Click="OnToday" Padding="12,5" />
+            <Button Click="OnPreviousMonth" Margin="8,0,0,0" Padding="9,7" ToolTip="Previous month" AutomationProperties.Name="Previous month">
+              <TextBlock Text="&#xE76B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" />
+            </Button>
+            <Button Click="OnNextMonth" Margin="4,0,0,0" Padding="9,7" ToolTip="Next month" AutomationProperties.Name="Next month">
+              <TextBlock Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" />
+            </Button>
+          </StackPanel>
+          <TextBlock x:Name="MonthTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <UniformGrid x:Name="WeekHeader" Columns="7" Margin="0,0,0,4" />
+        <UniformGrid x:Name="MonthGrid" Columns="7" Margin="-1,0" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" />
+
+        <DockPanel Margin="0,18,0,8">
+          <Button x:Name="AddOnDayButton" DockPanel.Dock="Right" Click="OnAddOnDay" Style="{StaticResource AccentButtonStyle}" Padding="14,6">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE710;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Margin="0,2,8,0" />
+              <TextBlock Text="Add on this day" />
+            </StackPanel>
+          </Button>
+          <TextBlock x:Name="DayTitle" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" MinHeight="22" />
+        </DockPanel>
+        <TextBlock x:Name="DayEmpty" Style="{StaticResource Hint}" FontSize="13" Text="No one-time alarm on this day." />
+        <StackPanel x:Name="DayAlarms" />
       </StackPanel>
     </ScrollViewer>
 

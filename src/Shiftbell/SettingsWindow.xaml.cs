@@ -9,7 +9,7 @@ using Shiftbell.Core;
 namespace Shiftbell;
 
 /// <summary>
-/// Alarms, General and Devices. Each change is saved as it is made (an alarm when its editor is saved, a general
+/// Alarms, Calendar, General and Devices. Each change is saved as it is made (an alarm when its editor is saved, a general
 /// value when its box loses focus), so there is no Save/Cancel bar and closing the window never loses anything.
 /// </summary>
 internal sealed partial class SettingsWindow : Window
@@ -18,13 +18,22 @@ internal sealed partial class SettingsWindow : Window
     public const string RegistrationSkipped = "skipped for this trial run";
 
     private ShiftbellSettings _settings;
+    private ShiftbellState _state;
+    private DateTime _shownAt;
     private string _syncCode = "";
 
-    public SettingsWindow(ShiftbellSettings settings, ShiftbellState state, string? registrationProblem)
+    public SettingsWindow(ShiftbellSettings settings, ShiftbellState state, string? registrationProblem, DateTime now)
     {
         InitializeComponent();
         _settings = settings;
-        ShowAlarms(settings, state, DateTime.Now);
+        _state = state;
+        _selectedDay = DateOnly.FromDateTime(now);
+        foreach (var day in AlarmCalendar.Week)
+        {
+            WeekHeader.Children.Add(new TextBlock { Text = day.ToString()[..3], Style = (Style)Resources["Hint"], HorizontalAlignment = HorizontalAlignment.Center });
+        }
+
+        ShowAlarms(settings, state, now);
         ShowGeneral(settings);
         ShowRegistration(registrationProblem);
     }
@@ -49,29 +58,54 @@ internal sealed partial class SettingsWindow : Window
         }
 
         AlarmsPage.Visibility = NavAlarms.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        CalendarPage.Visibility = NavCalendar.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         GeneralPage.Visibility = NavGeneral.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         DevicesPage.Visibility = NavDevices.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>For <see cref="Previews"/>: opens on the calendar.</summary>
+    public void OpenCalendar() => NavCalendar.IsChecked = true;
 
     // ----- Alarms -----
 
     public void ShowAlarms(ShiftbellSettings settings, ShiftbellState state, DateTime now)
     {
         _settings = settings;
-        var next = AlarmPlanner.Next(settings, state, now);
-        NextTime.Text = next is null ? "None" : AlarmCopy.Time(next.At);
-        NextDetail.Text = next is null
-            ? "No alarm in the next two weeks."
-            : $"{next.Alarm.Name}, {Day(next.At, now)}" + (next.Alarm.Deadline is { } due ? $"\ndue by {AlarmCopy.Time(due)}" : "");
-
+        _state = state;
         AlarmList.Children.Clear();
         foreach (var alarm in settings.Active)
         {
-            AlarmList.Children.Add(Row(alarm));
+            AlarmList.Children.Add(Row(alarm, Summary(alarm), dimmed: !alarm.Enabled));
         }
+
+        _shownAt = default;
+        Refresh(state, now);
     }
 
-    private Border Row(Alarm alarm)
+    /// <summary>
+    /// Called on every tick. Once a minute it brings what moves with the clock up to date: the next alarm and the
+    /// calendar, confirms made on the alarm screen or the phone included.
+    /// </summary>
+    public void Refresh(ShiftbellState state, DateTime now)
+    {
+        if (now.Date == _shownAt.Date && now.Hour == _shownAt.Hour && now.Minute == _shownAt.Minute)
+        {
+            return;
+        }
+
+        _shownAt = now;
+        _state = state;
+        var next = AlarmPlanner.Next(_settings, state, now);
+        NextTime.Text = next is null ? "None" : AlarmCopy.Time(next.At);
+        NextDetail.Text = next is null
+            ? "No alarm is set."
+            : $"{next.Alarm.Name}, {AlarmCopy.Day(next.At, now)}" + (next.Alarm.Deadline is { } due ? $"\ndue by {AlarmCopy.Time(due)}" : "");
+        DrawCalendar(now);
+    }
+
+    /// <param name="detail">The small line: how it repeats and stops, or how a one-time alarm stands.</param>
+    /// <param name="canSwitch">False for an alarm that is over, where on or off means nothing.</param>
+    private Border Row(Alarm alarm, string detail, bool dimmed, bool canSwitch = true)
     {
         var bar = new Border { Width = 4, Height = 40, CornerRadius = new CornerRadius(0, 3, 3, 0), Background = new SolidColorBrush(Accent(alarm.Role)), VerticalAlignment = VerticalAlignment.Center };
 
@@ -79,15 +113,20 @@ internal sealed partial class SettingsWindow : Window
         time.Inlines.Add(new System.Windows.Documents.Run(AlarmCopy.Time(alarm.RingAt)));
         if (alarm.Deadline is { } due)
         {
-            time.Inlines.Add(new System.Windows.Documents.Run($"   due {AlarmCopy.Time(due)}") { FontSize = 12, FontWeight = FontWeights.Normal, Foreground = (Brush)FindResource("TextFillColorSecondaryBrush") });
+            var dueBy = new System.Windows.Documents.Run($"   due {AlarmCopy.Time(due)}") { FontSize = 12, FontWeight = FontWeights.Normal };
+            dueBy.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextFillColorSecondaryBrush");
+            time.Inlines.Add(dueBy);
         }
 
         var text = new StackPanel { Margin = new Thickness(14, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(time);
         text.Children.Add(new TextBlock { Text = alarm.Name });
-        text.Children.Add(new TextBlock { Text = Summary(alarm), FontSize = 12, Foreground = (Brush)FindResource("TextFillColorSecondaryBrush"), TextTrimming = TextTrimming.CharacterEllipsis });
+        // A resource reference, not the brush of the moment: it follows Windows switching between light and dark.
+        var small = new TextBlock { Text = detail, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+        small.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        text.Children.Add(small);
 
-        var toggle = new ToggleButton { Style = (Style)Resources["Switch"], IsChecked = alarm.Enabled, VerticalAlignment = VerticalAlignment.Center, ToolTip = alarm.Enabled ? "Turn off" : "Turn on" };
+        var toggle = new ToggleButton { Style = (Style)Resources["Switch"], IsChecked = alarm.Enabled, VerticalAlignment = VerticalAlignment.Center, Visibility = canSwitch ? Visibility.Visible : Visibility.Collapsed, ToolTip = alarm.Enabled ? "Turn off" : "Turn on" };
         toggle.Click += (_, e) =>
         {
             e.Handled = true;
@@ -104,7 +143,7 @@ internal sealed partial class SettingsWindow : Window
         Grid.SetColumn(toggle, 2);
         grid.Children.Add(toggle);
 
-        var row = new Border { Style = (Style)Resources["Card"], Padding = new Thickness(0, 12, 16, 12), Child = grid, Cursor = Cursors.Hand, Opacity = alarm.Enabled ? 1 : 0.55 };
+        var row = new Border { Style = (Style)Resources["Card"], Padding = new Thickness(0, 12, 16, 12), Child = grid, Cursor = Cursors.Hand, Opacity = dimmed ? 0.55 : 1 };
         row.MouseLeftButtonUp += (_, _) => Edit(alarm, isNew: false);
         AutomationPropertiesHelper.Name(row, $"{alarm.Name}, {AlarmCopy.Time(alarm.RingAt)}");
         return row;
@@ -129,14 +168,6 @@ internal sealed partial class SettingsWindow : Window
         _ => Color.FromRgb(0xB1, 0x8C, 0xFF),
     };
 
-    private static string Day(DateTime at, DateTime now) =>
-        (DateOnly.FromDateTime(at).DayNumber - DateOnly.FromDateTime(now).DayNumber) switch
-        {
-            0 => "today",
-            1 => "tomorrow",
-            _ => at.ToString("dddd", CultureInfo.InvariantCulture),
-        };
-
     private void OnAdd(object sender, RoutedEventArgs e)
     {
         var now = DateTime.Now;
@@ -151,6 +182,10 @@ internal sealed partial class SettingsWindow : Window
         if (editor.ShowDialog() == true && editor.Result is { } result)
         {
             AlarmSaved?.Invoke(result);
+            if (NavCalendar.IsChecked == true && result is { Deleted: false, Date: { } date } && date != _selectedDay)
+            {
+                ShowDay(date);
+            }
         }
     }
 

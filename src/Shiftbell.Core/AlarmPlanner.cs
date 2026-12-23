@@ -80,13 +80,18 @@ public static class AlarmPlanner
         return new DueAlarm(alarm, date, scheduled, deadline, snoozesLeft);
     }
 
-    /// <summary>The next moment an alarm will start ringing after <paramref name="now"/>, snooze ends included, two weeks ahead.</summary>
+    /// <summary>
+    /// The next moment an alarm will start ringing after <paramref name="now"/>, snooze ends included. Two weeks cover
+    /// every repeating alarm; one-time alarms count however far ahead they are.
+    /// </summary>
     public static UpcomingAlarm? Next(ShiftbellSettings settings, ShiftbellState state, DateTime now)
     {
         var today = DateOnly.FromDateTime(now);
-        for (var offset = 0; offset <= 14; offset++)
+        var horizon = today.AddDays(14);
+        var dates = Enumerable.Range(0, 15).Select(today.AddDays)
+            .Concat(settings.Active.Select(alarm => alarm.Date).OfType<DateOnly>().Where(date => date > horizon).Distinct().Order());
+        foreach (var date in dates)
         {
-            var date = today.AddDays(offset);
             var day = state.Find(date);
             if (day is { DayOff: true })
             {

@@ -29,6 +29,7 @@ data class AlarmCopy(
     companion object {
         private const val ATTENDANCE = "your attendance system"
         private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.US)
+        private val WEEKDAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.US)
         private val ONE_OFF: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE MMM d", Locale.US)
 
         fun of(due: DueAlarm, now: LocalDateTime): AlarmCopy {
@@ -117,6 +118,14 @@ data class AlarmCopy(
         fun matches(typed: String): Boolean = typed.trim().equals(ShiftbellSettings.CONFIRMATION_PHRASE, ignoreCase = true)
 
         fun time(value: TemporalAccessor): String = TIME.format(value)
+
+        /** "today", "tomorrow", "Friday", and from a week ahead "Fri Jan 8", where the weekday alone would name the wrong day. */
+        fun day(at: LocalDateTime, now: LocalDateTime): String = when (at.toLocalDate().toEpochDay() - now.toLocalDate().toEpochDay()) {
+            0L -> "today"
+            1L -> "tomorrow"
+            in 2L..6L -> WEEKDAY.format(at)
+            else -> ONE_OFF.format(at)
+        }
 
         /** "Mon–Fri", "Every day", "Weekends", "Mon, Wed", or a one-off "Fri Nov 6". */
         fun repeat(alarm: Alarm): String {

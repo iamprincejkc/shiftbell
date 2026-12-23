@@ -107,6 +107,18 @@ public sealed record AlarmCopy(
 
     public static string Time(TimeOnly value) => value.ToString("h:mm tt", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// "today", "tomorrow", "Friday", and from a week ahead "Fri Jan 8", where the weekday alone would name the wrong day.
+    /// </summary>
+    public static string Day(DateTime at, DateTime now) =>
+        (DateOnly.FromDateTime(at).DayNumber - DateOnly.FromDateTime(now).DayNumber) switch
+        {
+            0 => "today",
+            1 => "tomorrow",
+            < 7 => at.ToString("dddd", CultureInfo.InvariantCulture),
+            _ => at.ToString("ddd MMM d", CultureInfo.InvariantCulture),
+        };
+
     /// <summary>"Mon–Fri", "Every day", "Weekends", "Mon, Wed", or a one-off "Thu Nov 6".</summary>
     public static string Repeat(Alarm alarm)
     {

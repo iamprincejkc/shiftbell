@@ -45,7 +45,7 @@ Wake from sleep needs "Allow wake timers" in the power plan (on by default when 
 | `--test-in`, `--test-out` | Rings a test alarm now; it is never recorded |
 | `--exit` | Closes the running copy |
 | `--unregister` | Removes the Run key and the scheduled task |
-| `--render-previews <folder>` | Draws every alarm state to PNG without showing a window |
+| `--render-previews <folder>` | Draws every alarm state, the alarm list and the calendar to PNG without showing anything on screen |
 
 ## Data
 

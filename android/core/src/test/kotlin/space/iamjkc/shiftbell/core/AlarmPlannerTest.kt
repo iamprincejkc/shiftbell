@@ -179,4 +179,25 @@ class AlarmPlannerTest {
 
         assertEquals(emptyList<Alarm>(), ShiftbellSettings(alarms = emptyList()).normalized().active)
     }
+
+    @Test
+    fun `a one time alarm weeks ahead is next when nothing repeats`() {
+        // The phone's system alarm is set from next, so a null here means the alarm is never set at all.
+        val date = wednesday.plusDays(40)
+        val only = ShiftbellSettings(alarms = listOf(standup.copy(date = date))).normalized()
+
+        assertEquals(at(date, 10, 0), AlarmPlanner.next(only, armed, at(wednesday, 9, 0))?.at)
+    }
+
+    @Test
+    fun `the nearest of several far one time alarms is next and a day off skips it`() {
+        val near = standup.copy(id = "near0000", date = wednesday.plusDays(20))
+        val far = standup.copy(id = "far00000", date = wednesday.plusDays(60))
+        val both = ShiftbellSettings(alarms = listOf(far, near)).normalized()
+
+        assertEquals("near0000", AlarmPlanner.next(both, armed, at(wednesday, 9, 0))?.alarm?.id)
+
+        val off = armed.setDayOff(near.date!!, true, at(wednesday, 9, 0))
+        assertEquals("far00000", AlarmPlanner.next(both, off, at(wednesday, 9, 0))?.alarm?.id)
+    }
 }

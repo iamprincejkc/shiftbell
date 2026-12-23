@@ -14,12 +14,14 @@ internal sealed partial class AlarmEditorWindow : Window
     ];
 
     private readonly Alarm _original;
+    private readonly bool _isNew;
     private readonly Dictionary<DayOfWeek, ToggleButton> _days = [];
 
     public AlarmEditorWindow(Alarm alarm, bool isNew)
     {
         InitializeComponent();
         _original = alarm;
+        _isNew = isNew;
         Heading.Text = isNew ? "New alarm" : "Edit alarm";
         Title = isNew ? "New alarm" : alarm.Name;
 
@@ -107,8 +109,7 @@ internal sealed partial class AlarmEditorWindow : Window
             errors.Add("Link must be a full address, like https://meet.example.com/standup.");
         }
 
-        ErrorText.Text = string.Join(Environment.NewLine, errors);
-        ErrorText.Visibility = errors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowErrors(errors);
         if (errors.Count > 0)
         {
             return null;
@@ -126,10 +127,23 @@ internal sealed partial class AlarmEditorWindow : Window
         }).Normalized();
     }
 
+    private void ShowErrors(List<string> errors)
+    {
+        ErrorText.Text = string.Join(Environment.NewLine, errors);
+        ErrorText.Visibility = errors.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void OnSave(object sender, RoutedEventArgs e)
     {
         if (Read() is { } alarm)
         {
+            // Renaming an alarm that already rang is fine; setting one for a moment that has gone never is.
+            if (alarm.IsOver(DateTime.Now) && (_isNew || alarm.ScheduleDiffers(_original)))
+            {
+                ShowErrors(["That time has already passed. Pick a later time or date."]);
+                return;
+            }
+
             Result = alarm;
             DialogResult = true;
         }

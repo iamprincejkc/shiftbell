@@ -90,6 +90,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.delay
 import space.iamjkc.shiftbell.core.Alarm
+import space.iamjkc.shiftbell.core.AlarmCalendar
 import space.iamjkc.shiftbell.core.AlarmCopy
 import space.iamjkc.shiftbell.core.AlarmPlanner
 import space.iamjkc.shiftbell.core.AlarmRole
@@ -108,7 +109,8 @@ import kotlin.math.roundToInt
 
 /**
  * Home is only what matters daily: the next alarm and the list. Setup collapses to one line while something is
- * missing, and pairing and the "while it rings" settings live behind the gear.
+ * missing. The one-time alarms by date live behind the calendar button, pairing and the "while it rings" settings
+ * behind the gear.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -140,6 +142,8 @@ internal fun ShiftbellScreens(clock: () -> LocalDateTime = LocalDateTime::now) {
     var checks by remember { mutableIntStateOf(0) }
     var synced by remember { mutableStateOf(PhoneSync.lastSuccess) }
     var inSettings by remember { mutableStateOf(false) }
+    /** The day selected in the calendar, or null while it is closed. */
+    var calendarDay by remember { mutableStateOf<LocalDate?>(null) }
     var editing by remember { mutableStateOf<Alarm?>(null) }
     var editingIsNew by remember { mutableStateOf(false) }
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
@@ -194,6 +198,11 @@ internal fun ShiftbellScreens(clock: () -> LocalDateTime = LocalDateTime::now) {
         reload()
     }
 
+    fun edit(alarm: Alarm, isNew: Boolean) {
+        editingIsNew = isNew
+        editing = alarm
+    }
+
     key(checks) {
         val missing = checks(context) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }.count { !it.ok }
         if (inSettings) {
@@ -224,23 +233,33 @@ internal fun ShiftbellScreens(clock: () -> LocalDateTime = LocalDateTime::now) {
                     }
                 },
             )
+        } else if (calendarDay != null) {
+            BackHandler { calendarDay = null }
+            CalendarScreen(
+                settings = settings,
+                state = state,
+                now = now,
+                selected = calendarDay!!,
+                onSelect = { calendarDay = it },
+                onBack = { calendarDay = null },
+                onToggle = { alarm, on -> saveAlarm(alarm.copy(enabled = on)) },
+                onEdit = { edit(it, isNew = false) },
+                onAdd = { date ->
+                    edit(Alarm(id = Alarm.newId(), date = date, ringAt = AlarmCalendar.suggestedTime(date, clock()), days = Alarm.WEEKDAYS, strict = false), isNew = true)
+                },
+            )
         } else {
             HomeScreen(
                 settings = settings,
                 state = state,
                 now = now,
                 missingPermissions = missing,
+                onCalendar = { calendarDay = now.toLocalDate() },
                 onSettings = { inSettings = true },
                 onToggle = { alarm, on -> saveAlarm(alarm.copy(enabled = on)) },
-                onEdit = {
-                    editingIsNew = false
-                    editing = it
-                },
+                onEdit = { edit(it, isNew = false) },
                 onAdd = {
-                    editingIsNew = true
-                    editing = Alarm(
-                        id = Alarm.newId(), ringAt = LocalTime.of(now.hour, 0).plusHours(1), days = Alarm.WEEKDAYS, strict = false,
-                    )
+                    edit(Alarm(id = Alarm.newId(), ringAt = LocalTime.of(now.hour, 0).plusHours(1), days = Alarm.WEEKDAYS, strict = false), isNew = true)
                 },
             )
         }
@@ -255,8 +274,11 @@ internal fun ShiftbellScreens(clock: () -> LocalDateTime = LocalDateTime::now) {
             AlarmEditor(
                 alarm = alarm,
                 isNew = editingIsNew,
+                clock = clock,
                 onSave = {
                     saveAlarm(it)
+                    // Follow an alarm saved onto another date.
+                    if (calendarDay != null && it.date != null) calendarDay = it.date
                     editing = null
                 },
                 onDelete = {
@@ -269,14 +291,13 @@ internal fun ShiftbellScreens(clock: () -> LocalDateTime = LocalDateTime::now) {
     }
 }
 
-private val DAY_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE", Locale.US)
-
 @Composable
 private fun HomeScreen(
     settings: ShiftbellSettings,
     state: ShiftbellState,
     now: LocalDateTime,
     missingPermissions: Int,
+    onCalendar: () -> Unit,
     onSettings: () -> Unit,
     onToggle: (Alarm, Boolean) -> Unit,
     onEdit: (Alarm) -> Unit,
@@ -294,6 +315,7 @@ private fun HomeScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Shiftbell", Modifier.weight(1f), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Palette.Ink)
+                CalendarButton(onCalendar)
                 IconText("⚙", onSettings, "Settings")
             }
             Spacer(Modifier.height(18.dp))
@@ -302,8 +324,8 @@ private fun HomeScreen(
             Text(
                 when {
                     dayOff -> "Day off today. Nothing rings until tomorrow."
-                    next == null -> "No alarm in the next two weeks."
-                    else -> "${next.alarm.name}, ${day(next.at, now)}" + (next.alarm.deadline?.let { " · due ${AlarmCopy.time(it)}" } ?: "")
+                    next == null -> "No alarm is set."
+                    else -> "${next.alarm.name}, ${AlarmCopy.day(next.at, now)}" + (next.alarm.deadline?.let { " · due ${AlarmCopy.time(it)}" } ?: "")
                 },
                 color = Palette.InkSoft,
                 fontSize = 14.sp,
@@ -334,30 +356,36 @@ private fun HomeScreen(
             Spacer(Modifier.height(88.dp))
         }
 
-        Button(
-            onClick = onAdd,
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).height(54.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
-        ) { Text("+  Alarm", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        AddAlarmButton(onAdd, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp))
     }
 }
 
-private fun day(at: LocalDateTime, now: LocalDateTime): String =
-    when (at.toLocalDate().toEpochDay() - now.toLocalDate().toEpochDay()) {
-        0L -> "today"
-        1L -> "tomorrow"
-        else -> DAY_TIME.format(at)
-    }
+@Composable
+internal fun AddAlarmButton(onClick: () -> Unit, modifier: Modifier) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(54.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
+    ) { Text("+  Alarm", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+}
 
-private fun accent(role: AlarmRole): Color = when (role) {
+internal fun accent(role: AlarmRole): Color = when (role) {
     AlarmRole.TimeIn -> Palette.Amber
     AlarmRole.TimeOut -> Palette.Blue
     AlarmRole.Custom -> Palette.Violet
 }
 
+/** [detail] follows the name: how it repeats, or how a one-time alarm stands. [canSwitch] is false once it is over. */
 @Composable
-private fun AlarmRow(alarm: Alarm, onToggle: (Boolean) -> Unit, onClick: () -> Unit) {
+internal fun AlarmRow(
+    alarm: Alarm,
+    onToggle: (Boolean) -> Unit,
+    onClick: () -> Unit,
+    detail: String = AlarmCopy.repeat(alarm),
+    dimmed: Boolean = !alarm.enabled,
+    canSwitch: Boolean = true,
+) {
     Surface(
         onClick = onClick,
         color = Palette.Card,
@@ -373,33 +401,42 @@ private fun AlarmRow(alarm: Alarm, onToggle: (Boolean) -> Unit, onClick: () -> U
                     AlarmCopy.time(alarm.ringAt),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (alarm.enabled) Palette.Ink else Palette.InkFaint,
+                    color = if (dimmed) Palette.InkFaint else Palette.Ink,
                 )
                 Text(
-                    "${alarm.name} · ${AlarmCopy.repeat(alarm)}",
+                    "${alarm.name} · $detail",
                     color = Palette.InkSoft,
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Switch(
-                checked = alarm.enabled,
-                onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(checkedTrackColor = Palette.Ink, checkedThumbColor = Color.White),
-            )
+            if (canSwitch) {
+                Switch(
+                    checked = alarm.enabled,
+                    onCheckedChange = onToggle,
+                    colors = SwitchDefaults.colors(checkedTrackColor = Palette.Ink, checkedThumbColor = Color.White),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun AlarmEditor(alarm: Alarm, isNew: Boolean, onSave: (Alarm) -> Unit, onDelete: () -> Unit, onTest: (Alarm) -> Unit) {
+private fun AlarmEditor(
+    alarm: Alarm,
+    isNew: Boolean,
+    clock: () -> LocalDateTime,
+    onSave: (Alarm) -> Unit,
+    onDelete: () -> Unit,
+    onTest: (Alarm) -> Unit,
+) {
     val context = LocalContext.current
     var name by remember { mutableStateOf(alarm.name) }
     var ringAt by remember { mutableStateOf(alarm.ringAt) }
     var deadline by remember { mutableStateOf(alarm.deadline) }
     var once by remember { mutableStateOf(alarm.date != null) }
-    var date by remember { mutableStateOf(alarm.date ?: LocalDate.now()) }
+    var date by remember { mutableStateOf(alarm.date ?: clock().toLocalDate()) }
     var days by remember { mutableStateOf(alarm.days.toSet()) }
     var strict by remember { mutableStateOf(alarm.strict) }
     var link by remember { mutableStateOf(alarm.link) }
@@ -515,7 +552,16 @@ private fun AlarmEditor(alarm: Alarm, isNew: Boolean, onSave: (Alarm) -> Unit, o
         problem?.let { Text(it, color = Palette.Red, fontSize = 13.sp) }
         Spacer(Modifier.height(10.dp))
         Button(
-            onClick = { result()?.let(onSave) },
+            onClick = {
+                result()?.let {
+                    // Renaming an alarm that already rang is fine; setting one for a moment that has gone never is.
+                    if (it.isOver(clock()) && (isNew || it.scheduleDiffers(alarm))) {
+                        problem = "That time has already passed. Pick a later time or date."
+                    } else {
+                        onSave(it)
+                    }
+                }
+            },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
@@ -644,7 +690,7 @@ private fun Group(text: String) {
 
 /** A round, text-glyph button: the gear and the close cross. */
 @Composable
-private fun IconText(glyph: String, onClick: () -> Unit, description: String) {
+internal fun IconText(glyph: String, onClick: () -> Unit, description: String) {
     Surface(onClick = onClick, shape = CircleShape, color = Color.Transparent, modifier = Modifier.size(44.dp)) {
         Box(contentAlignment = Alignment.Center) {
             Text(glyph, color = Palette.InkSoft, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = description })

@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 class AlarmCopyTest {
     private val day = LocalDate.of(2026, 10, 28)
@@ -87,5 +88,13 @@ class AlarmCopyTest {
         assertEquals("1 min", AlarmCopy.span(Duration.ofSeconds(1)))
         assertEquals("2 h", AlarmCopy.span(Duration.ofHours(2)))
         assertEquals("1 h 5 min", AlarmCopy.span(Duration.ofMinutes(65)))
+    }
+
+    @Test
+    fun `a day a week or more away is named by date`() {
+        val now = LocalDateTime.of(2026, 12, 23, 11, 30)
+        val expected = mapOf(0L to "today", 1L to "tomorrow", 6L to "Tuesday", 7L to "Wed Dec 30", 16L to "Fri Jan 8")
+
+        for ((ahead, text) in expected) assertEquals(text, AlarmCopy.day(now.plusDays(ahead), now))
     }
 }

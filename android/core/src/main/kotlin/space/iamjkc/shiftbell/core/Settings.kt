@@ -41,6 +41,9 @@ data class Alarm(
 ) {
     fun ringsOn(date: LocalDate): Boolean = this.date?.let { it == date } ?: (date.dayOfWeek in days)
 
+    /** A one-time alarm whose moment has gone: saving it like this would never ring. */
+    fun isOver(now: LocalDateTime): Boolean = date?.let { it.atTime(ringAt) <= now } ?: false
+
     /** True when the change from [before] moves when it rings, so it must re-arm. */
     fun scheduleDiffers(before: Alarm): Boolean =
         ringAt != before.ringAt || date != before.date || days.sorted() != before.days.sorted() || enabled != before.enabled

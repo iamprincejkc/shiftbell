@@ -215,6 +215,7 @@ internal sealed partial class App : Application
         SyncTick(now);
         UpdateExecutionState(now);
         _tray?.Update(_settings, _state, now, ringing: _session is { IsTest: false });
+        _settingsWindow?.Refresh(_state, now);
     }
 
     /// <summary>
@@ -391,7 +392,7 @@ internal sealed partial class App : Application
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_settings, _state, _registrationProblem);
+        _settingsWindow = new SettingsWindow(_settings, _state, _registrationProblem, DateTime.Now);
         _settingsWindow.ShowSync(_settings.SyncCode, SyncStatus());
         _settingsWindow.AlarmSaved += SaveAlarm;
         _settingsWindow.GeneralSaved += SaveGeneral;
