@@ -1,10 +1,19 @@
 package space.iamjkc.shiftbell
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import android.app.UiModeManager
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.util.TypedValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +36,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import space.iamjkc.shiftbell.core.AppTheme
 
 /** The app is light or dark as the system is, and follows a switch without closing what is open. */
@@ -48,6 +58,18 @@ class ThemeTest {
 
     private fun lightStatusBar(activity: MainActivity) =
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).isAppearanceLightStatusBars
+
+    /** Whether the picker that [open] brings up is light. Opened from the editor, whose sheet has a dark theme of its own. */
+    private fun lightPicker(open: String): Boolean {
+        compose.onNode(hasText(open) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+        compose.waitForIdle()
+        val picker = ShadowDialog.getLatestDialog()
+        assertTrue("$open opened ${picker.javaClass.simpleName}", picker is TimePickerDialog || picker is DatePickerDialog)
+        val value = TypedValue()
+        picker.context.theme.resolveAttribute(android.R.attr.isLightTheme, value, true)
+        picker.dismiss()
+        return value.data != 0
+    }
 
     private fun ActivityController<MainActivity>.turn(night: Int) {
         val config = Configuration(get().resources.configuration)
@@ -80,6 +102,28 @@ class ThemeTest {
         app.turn(Configuration.UI_MODE_NIGHT_NO)
         assertEquals(0xFFF7F5F0.toInt(), background(app.get()))
         assertTrue(lightStatusBar(app.get()))
+    }
+
+    @Test
+    fun `the time and date pickers follow a switch while an alarm is being edited`() {
+        val app = Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithText("Alarm", substring = true).performClick()
+        compose.onNodeWithText("Once").performScrollTo().performClick()
+        val time = shown(Regex("\\d+:\\d\\d [AP]M"))
+        val date = shown(Regex("\\w+day, \\w{3} \\d+"))
+        assertEquals(listOf(true, true), listOf(lightPicker(time), lightPicker(date)))
+        app.turn(Configuration.UI_MODE_NIGHT_YES)
+        assertEquals(listOf(false, false), listOf(lightPicker(time), lightPicker(date)))
+        app.turn(Configuration.UI_MODE_NIGHT_NO)
+        assertEquals(listOf(true, true), listOf(lightPicker(time), lightPicker(date)))
+    }
+
+    /** The one text in the open editor that looks like [pattern]. */
+    private fun shown(pattern: Regex): String {
+        val matches = SemanticsMatcher("text like $pattern") { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { pattern.matches(it.text) } == true
+        }
+        return compose.onNode(matches and hasAnyAncestor(isDialog())).fetchSemanticsNode().config[SemanticsProperties.Text].first().text
     }
 
     @Test

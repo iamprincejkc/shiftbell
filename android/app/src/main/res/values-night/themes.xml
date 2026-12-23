@@ -3,5 +3,7 @@
     <!-- The dark parent also turns the system's time and date pickers dark. -->
     <style name="Theme.Shiftbell" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorAccent">@color/on_night</item>
+        <item name="android:colorBackgroundFloating">@color/night_card</item>
     </style>
 </resources>

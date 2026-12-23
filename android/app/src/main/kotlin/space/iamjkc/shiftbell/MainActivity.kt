@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -127,6 +128,8 @@ class MainActivity : ComponentActivity() {
     /** A switch between light and dark is drawn in place (see the manifest), so an alarm being edited stays open. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        // The activity's own theme keeps the colours it started with, and the time and date pickers go by it.
+        theme.applyStyle(R.style.Theme_Shiftbell, true)
         // Again, for the status bar icons to match.
         enableEdgeToEdge()
     }
@@ -444,7 +447,8 @@ private fun AlarmEditor(
     onDelete: () -> Unit,
     onTest: (Alarm) -> Unit,
 ) {
-    val context = LocalContext.current
+    // Not the sheet's own context: its theme is always dark, and the time and date pickers would be too.
+    val screen = LocalActivity.current ?: LocalContext.current
     var name by remember { mutableStateOf(alarm.name) }
     var ringAt by remember { mutableStateOf(alarm.ringAt) }
     var deadline by remember { mutableStateOf(alarm.deadline) }
@@ -476,7 +480,7 @@ private fun AlarmEditor(
     }
 
     fun pickTime(start: LocalTime, onPick: (LocalTime) -> Unit) =
-        TimePickerDialog(context, { _, h, m -> onPick(LocalTime.of(h, m)) }, start.hour, start.minute, false).show()
+        TimePickerDialog(screen, { _, h, m -> onPick(LocalTime.of(h, m)) }, start.hour, start.minute, false).show()
 
     Column(
         Modifier
@@ -517,7 +521,7 @@ private fun AlarmEditor(
         Spacer(Modifier.height(10.dp))
         if (once) {
             OutlinedButton(
-                onClick = { DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) }, date.year, date.monthValue - 1, date.dayOfMonth).show() },
+                onClick = { DatePickerDialog(screen, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) }, date.year, date.monthValue - 1, date.dayOfMonth).show() },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
             ) { Text(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US).format(date), color = Palette.Ink) }
